@@ -12,14 +12,32 @@ OBED Worship 공식 홈페이지 프로젝트 문서 허브입니다. 상세 내
 
 - [API 명세서](https://github.com/djsy01/obedworship/tree/dev/api) — 도메인별 엔드포인트 문서
 - [개발 계획](https://github.com/djsy01/obedworship/blob/dev/docs/plans.md) — 월별 계획
-- [Oracle Cloud 인프라 & DB 마이그레이션](https://github.com/djsy01/obedworship/blob/dev/docs/ORACLE_DEPLOYMENT.md) — 2026-08-13, Railway → Oracle 자체 호스팅 전환, 업로드 파일 DB 저장 구조
+- [Oracle Cloud 인프라 & DB 마이그레이션](https://github.com/djsy01/obedworship/blob/dev/docs/ORACLE_DEPLOYMENT.md) — Railway → Oracle 자체 호스팅 전환, 업로드 파일 DB 저장 구조
 
-## 🔐 관리자 모드
+## 🚀 진행 상황 (2026-08-13)
 
-백엔드 인증이 아직 구현 전이라, 프론트엔드 `/login` 페이지에서 Mock 계정으로 로그인하면 관리자 권한이 부여됩니다.
+### 인프라
 
-- `admin@obed.com` / `admin123`
-- `operator@obed.com` / `operator123`
+- Oracle Cloud 컴퓨트 인스턴스(Ubuntu 22.04, 1 OCPU/1GB + Swap 2GB) 구축
+- MySQL 8.0, Redis, Node.js 24, PM2 설치 (모두 `localhost`에만 바인딩, 외부 미개방)
+- 기존 Railway MySQL → Oracle 자체 호스팅 MySQL로 데이터 이관 완료 (`members`, `worship_logs` 등 실 데이터 그대로 이전)
+
+### 파일 저장 구조 개편: 디스크/GCS → DB
+
+- Prisma 스키마에 공통 `files` 테이블 추가 (바이너리 저장)
+- 기존 업로드 파일 실물(멤버 사진, 악보 PDF, 자산 이미지/오디오 등 20개, 약 224MB, 142MB짜리 오디오 포함) DB로 마이그레이션 완료
+- 백엔드(`test-server`) 코드도 DB 저장 방식으로 전환
+  - `FilesModule` 신규 추가 (`GET /files/:id`로 바이너리 서빙)
+  - `StorageService`를 GCS/디스크 대신 `files` 테이블 기반으로 재작성 (`members`/`assets`/`worship-photos` 컨트롤러는 코드 변경 없이 자동 적용)
+  - `scores` 컨트롤러의 업로드/다운로드/삭제 로직도 DB 기반으로 재작성
+  - `photos` 엔드포인트는 이번 마이그레이션 제외 (기존 로컬 디스크 방식 유지)
+- DB에는 `/files/{id}` 형태의 상대경로만 저장하고, 응답 시점에 전역 인터셉터(`FileUrlInterceptor`)가 절대 URL로 변환 — 배포 도메인이 바뀌어도 DB를 다시 손댈 필요 없음
+
+### 문서
+
+- `api/*.md` 전반에 파일 저장 방식 변경 반영 (예시 URL, 안내 문구 갱신)
+- 최상위 `README.md` — DB/Storage 항목, 개발 현황 갱신
+- `docs/ORACLE_DEPLOYMENT.md` 신규 작성 (인프라·마이그레이션 상세 기록)
 
 ## 👥 팀
 
